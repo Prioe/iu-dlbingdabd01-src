@@ -3,7 +3,9 @@ name: rotorwind-proto
 services:
   # https://docs.docker.com/guides/kafka/#starting-kafka
   kafka:
-    image: apache/kafka-native
+    image: apache/kafka-native:3.9.0
+    volumes:
+      - kafka_data:/var/lib/kafka/data
     ports:
       - "9092:9092"
     environment:
@@ -23,6 +25,7 @@ services:
 
       # Required for a single node cluster
       KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+
   kafka-ui:
     image: kafbat/kafka-ui:main
     ports:
@@ -35,7 +38,7 @@ services:
       - kafka
 
   kafka-init-topics:
-    image: apache/kafka
+    image: apache/kafka:3.9.0
     volumes:
       - ./data/message.json:/data/message.json
     depends_on:
@@ -54,3 +57,77 @@ services:
 
         echo "Kafka topics created and messages produced."
       '
+
+  influxdb:
+    image: influxdb:2.7 # Using InfluxDB v2.x
+    ports:
+      - "8086:8086"
+    # volumes:
+    #   - influxdb_data:/var/lib/influxdb2 # Persist InfluxDB data
+    environment:
+      - DOCKER_INFLUXDB_INIT_MODE=setup
+      - DOCKER_INFLUXDB_INIT_USERNAME=admin # Choose your admin username
+      - DOCKER_INFLUXDB_INIT_PASSWORD=adminadmin # Choose a strong password
+      - DOCKER_INFLUXDB_INIT_ORG=$ORG # Choose your organization name
+      - DOCKER_INFLUXDB_INIT_BUCKET=kafka-data # Choose your bucket name
+      - DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=$INFLUXDB_TOKEN # Choose a strong token
+        # This token will be used by Telegraf
+
+  telegraf:
+    image: telegraf:1.34.3-alpine
+    depends_on:
+      - kafka
+      - influxdb
+    configs:
+      - source: telegraf
+        target: /etc/telegraf/telegraf.conf # Mount the Telegraf config file
+    environment:
+      - INFLUXDB_TOKEN=$INFLUXDB_TOKEN # Pass the token to Telegraf
+        # (must match DOCKER_INFLUXDB_INIT_ADMIN_TOKEN)
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    volumes:
+      - grafana_data:/var/lib/grafana # Persist Grafana data (dashboards, plugins, etc.)
+    environment:
+      - GF_SECURITY_ADMIN_USER=admin
+      - GF_SECURITY_ADMIN_PASSWORD=admin
+    depends_on:
+      - influxdb
+
+configs:
+  telegraf:
+    content: |
+      [agent]
+        interval = "10s"
+        round_interval = true
+        metric_batch_size = 1000
+        metric_buffer_limit = 10000
+        collection_jitter = "0s"
+        flush_interval = "10s"
+        flush_jitter = "0s"
+        precision = ""
+        hostname = ""
+        omit_hostname = false
+
+      # Input: Kafka Consumer
+      [[inputs.kafka_consumer]]
+        brokers = ["kafka:9093"] # Use the internal Docker network address for Kafka
+        topics = ["temperature"]
+        consumer_group = "telegraf_temperature_consumer"
+        offset = "oldest" # Start consuming from the oldest available message
+        data_format = "json"   # Assuming your message.json contains JSON objects
+
+        tag_keys = ["sensor_id"] # List of JSON keys to use as tags
+
+      [[outputs.influxdb_v2]]
+        urls = ["http://influxdb:8086"] # Use the internal Docker network address for InfluxDB
+        token = "$INFLUXDB_TOKEN"    # This token will be set as an environment variable for Telegraf
+        organization = "$ORG"        # Your InfluxDB organization
+        bucket = "kafka-data"          # Your InfluxDB bucket
+
+volumes: # Define named volumes for data persistence
+  influxdb_data:
+  grafana_data:
+  kafka_data:
