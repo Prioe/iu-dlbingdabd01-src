@@ -1,0 +1,19 @@
+# ./grafana_config/provisioning/datasources/default_datasource.yaml
+apiVersion: 1
+
+datasources:
+  - name: InfluxDB_Provisioned # You can name it whatever you like
+    type: influxdb
+    access: proxy # Grafana backend acts as a proxy to InfluxDB
+    url: http://influxdb:8086 # URL for InfluxDB service within Docker network
+    isDefault: true # Optional: make this the default datasource for new panels
+    jsonData:
+      version: Flux # Assuming you are using InfluxDB 2.x with Flux
+      organization: ${INFLUXDB_ORG} # Use environment variable (set in docker-compose)
+      defaultBucket: ${INFLUXDB_BUCKET} # Use environment variable
+      # For InfluxDB 1.x, jsonData would be like:
+      # dbName: your_influxdb_1x_database_name
+      # httpMode: POST
+    secureJsonData:
+      token: ${INFLUXDB_TOKEN_GRAFANA} # Use environment variable for the InfluxDB token
+    editable: false # Makes the datasource read-only from the Grafana UI

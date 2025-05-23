@@ -10,31 +10,59 @@ import random
 import argparse
 import time
 import sys
+import signal
 from kafka import KafkaProducer
 from kafka.errors import KafkaConnectionError, NoBrokersAvailable
 
+stop_requested = False
 
-def generate_rotor_data(rotor_id, temp_min, temp_max):
-    """Generates a data point for a specific rotor."""
-    # Simulate some fluctuation. You could make this more complex (e.g., sine waves, noise)
-    temperature_raw = random.uniform(temp_min, temp_max)
 
-    # Rotor temperatures might not need extreme precision, 2 decimal places is often sufficient.
-    # Your original sample had "sensor_temperature_celsius": 36.2785949298
-    # Adjust rounding if you need higher precision.
-    temperature = round(temperature_raw, 2)
+def _handle_shutdown(signum, frame):
+    global stop_requested
+    stop_requested = True
 
-    current_time_ms = int(time.time() * 1000)
 
-    message = {
-        "sensor_id": rotor_id,  # Using "sensor_id" to match your Telegraf/Grafana setup
-        "sensor_temperature_celsius": temperature,
-        "event_timestamp": current_time_ms,  # Timestamp from the source (this rotor)
-    }
-    return message
+class SensorSimulator:
+    """Keeps track of the last temperature and produces new readings with small drift."""
+
+    def __init__(
+        self,
+        rotor_id: str,
+        temp_min: float,
+        temp_max: float,
+        drift_std_frac: float = 0.01,
+    ):
+        self.rotor_id = rotor_id
+        self.temp_min = temp_min
+        self.temp_max = temp_max
+        # Start somewhere in the middle of the range
+        self.last_temp = random.uniform(temp_min, temp_max)
+        # Standard deviation for drift as a fraction of the full range
+        self.drift_std = (temp_max - temp_min) * drift_std_frac
+
+    def generate(self):
+        """Produce the next temperature reading."""
+        # Add a small Gaussian drift
+        drift = random.gauss(0, self.drift_std)
+        new_temp = self.last_temp + drift
+        # Clip to allowable range
+        new_temp = max(self.temp_min, min(self.temp_max, new_temp))
+        # Round for readability
+        temp_rounded = round(new_temp, 2)
+        self.last_temp = new_temp
+
+        timestamp_ms = int(time.time() * 1000)
+        return {
+            "sensor_id": self.rotor_id,
+            "sensor_temperature_celsius": temp_rounded,
+            "event_timestamp": timestamp_ms,
+        }
 
 
 def main():
+    signal.signal(signal.SIGINT, _handle_shutdown)
+    signal.signal(signal.SIGTERM, _handle_shutdown)
+
     parser = argparse.ArgumentParser(
         description="Simulate a single rotor and send temperature data to a Kafka topic.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
@@ -43,128 +71,94 @@ def main():
         "--rotor-id",
         type=str,
         required=True,
-        help="Unique ID for this rotor instance (e.g., ROTOR_001).",
+        help="Unique ID for this rotor (e.g., ROTOR_001).",
     )
     parser.add_argument(
         "--bootstrap-servers",
         type=str,
         default="localhost:9092",
-        help="Comma-separated list of Kafka broker addresses.",
+        help="Kafka broker addresses.",
     )
     parser.add_argument(
-        "--topic",
-        type=str,
-        default="temperature",
-        help="Kafka topic to send messages to.",
+        "--topic", type=str, default="temperature", help="Kafka topic."
     )
     parser.add_argument(
-        "--temp-min",
+        "--temp-min", type=float, default=50.0, help="Min temperature (°C)."
+    )
+    parser.add_argument(
+        "--temp-max", type=float, default=95.0, help="Max temperature (°C)."
+    )
+    parser.add_argument(
+        "--drift-frac",
         type=float,
-        default=50.0,  # Adjusted for a rotor's typical operating temperature
-        help="Minimum simulated temperature in Celsius.",
-    )
-    parser.add_argument(
-        "--temp-max",
-        type=float,
-        default=95.0,  # Adjusted for a rotor's typical operating temperature
-        help="Maximum simulated temperature in Celsius.",
+        default=0.01,
+        help="Drift σ as fraction of (max−min).",
     )
     parser.add_argument(
         "-i",
         "--interval",
         type=float,
         default=1.0,
-        help="Interval in seconds between sending messages.",
+        help="Seconds between messages.",
     )
     parser.add_argument(
-        "-v",
-        "--verbose",
-        action="store_true",
-        help="Enable verbose output (print every message sent).",
+        "-v", "--verbose", action="store_true", help="Print every message."
     )
-
     args = parser.parse_args()
 
-    producer = None
     try:
-        # Configure producer with retries for resilience
         producer = KafkaProducer(
             bootstrap_servers=args.bootstrap_servers.split(","),
             value_serializer=lambda v: json.dumps(v).encode("utf-8"),
-            retries=5,  # Number of retries for sending a message
-            acks="all",  # Wait for all in-sync replicas to acknowledge
+            retries=5,
+            acks="all",
         )
         if args.verbose:
-            print(
-                f"Successfully connected to Kafka brokers at {args.bootstrap_servers}"
-            )
-    except NoBrokersAvailable:
+            print(f"Connected to Kafka at {args.bootstrap_servers}")
+    except (NoBrokersAvailable, KafkaConnectionError) as e:
         print(
-            f"Error: Could not connect to Kafka brokers at '{args.bootstrap_servers}'. "
-            "Please check the address and ensure Kafka is running and accessible.",
-            file=sys.stderr,
-        )
-        sys.exit(1)
-    except Exception as e:
-        print(
-            f"An unexpected error occurred while connecting to Kafka: {e}",
+            f"Error: cannot connect to Kafka brokers at {args.bootstrap_servers}: {e}",
             file=sys.stderr,
         )
         sys.exit(1)
 
-    print(
-        f"Simulating rotor '{args.rotor_id}', sending data to topic '{args.topic}' "
-        f"on brokers '{args.bootstrap_servers}' every {args.interval:.2f}s."
+    sim = SensorSimulator(
+        args.rotor_id, args.temp_min, args.temp_max, args.drift_frac
     )
-    print("Press Ctrl+C to stop.")
+    print(
+        f"Simulating '{args.rotor_id}' → topic '{args.topic}' every {args.interval}s (drift frac={args.drift_frac})"
+    )
+    print("Ctrl+C to stop.")
 
     msg_count = 0
     try:
-        while True:
-            message = generate_rotor_data(
-                args.rotor_id, args.temp_min, args.temp_max
-            )
-
+        while not stop_requested:
+            message = sim.generate()
             try:
-                future = producer.send(args.topic, value=message)
-                # future.get(timeout=10) # Optional: block until sent or timeout
+                producer.send(args.topic, value=message)
                 msg_count += 1
                 if args.verbose:
                     print(f"Sent: {message}")
-                else:
-                    # Print a dot for every 10 messages or simple progress
-                    if msg_count % 10 == 0:
-                        sys.stdout.write(".")
-                        sys.stdout.flush()
-
+                elif msg_count % 10 == 0:
+                    sys.stdout.write(".")
+                    sys.stdout.flush()
             except KafkaConnectionError as e:
-                # Producer has retries, so this might indicate a more persistent issue.
                 print(
-                    f"\nWarning: Kafka connection error: {e}. Will continue trying.",
-                    file=sys.stderr,
+                    f"\nWarning: Kafka connection issue: {e}", file=sys.stderr
                 )
-                # Potentially re-initialize producer or add a longer backoff if errors persist.
-                # For now, rely on KafkaProducer's internal retries.
-                time.sleep(
-                    args.interval * 2
-                )  # Wait a bit longer before next attempt
+                time.sleep(args.interval * 2)
             except Exception as e:
                 print(f"\nError sending message: {e}", file=sys.stderr)
 
             time.sleep(args.interval)
 
     except KeyboardInterrupt:
-        print("\nShutting down simulator...")
+        pass
     finally:
-        if producer:
-            print("\nFlushing final messages and closing Kafka producer...")
-            try:
-                producer.flush(timeout=10000)  # Wait up to 10s for flush
-            except Exception as e:
-                print(f"Error during producer flush: {e}", file=sys.stderr)
-            finally:
-                producer.close()
-            print("Producer closed.")
+        print("\nFlushing and closing producer...")
+        producer.flush(timeout=10)
+        producer.close()
+        print("Producer closed.")
 
 
 if __name__ == "__main__":

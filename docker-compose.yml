@@ -90,9 +90,18 @@ services:
       - "3000:3000"
     volumes:
       - grafana_data:/var/lib/grafana # Persist Grafana data (dashboards, plugins, etc.)
+      # Mount provisioning configurations (read-only is good practice)
+      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
+      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
+      # Mount your actual dashboard JSON files (read-only)
+      - ./grafana/dashboards_json:/var/opt/grafana/dashboards_json:ro
     environment:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=admin
+      - INFLUXDB_ORG=$ORG
+      - INFLUXDB_BUCKET=kafka-data
+      - INFLUXDB_TOKEN_GRAFANA=$INFLUXDB_TOKEN
+      - STUPID=1 # FIXME: refresh the thing .....
     depends_on:
       - influxdb
 
