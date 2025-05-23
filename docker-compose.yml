@@ -48,7 +48,7 @@ services:
         export PATH="$PATH:/opt/kafka/bin"
 
         echo "Waiting for Kafka to start..."
-        kafka-topics.sh --bootstrap-server kafka:9093 --list
+        kafka-topics.sh --bootstrap-server kafka:9093 --list >/dev/null 2>&1
         echo "Creating Kafka topics..."
         kafka-topics.sh --bootstrap-server kafka:9093 --create --topic temperature --partitions 1 replication-factor 1 --if-not-exists
 
@@ -96,6 +96,22 @@ services:
     depends_on:
       - influxdb
 
+  simulate-rotor:
+    # image: ghcr.io/astral-sh/uv:alpine
+    image: ghcr.io/astral-sh/uv:python3.12-alpine
+    depends_on:
+      - kafka-init-topics
+      - kafka
+    environment:
+      - UV_CACHE_DIR=/tmp/uv/cache
+    command: |
+      sh -c "
+        uv run /simulate_rotor.py --rotor-id rotor_$$HOSTNAME --bootstrap-server kafka:9093
+      "
+    volumes:
+      - ./tools/simulate_rotor.py:/simulate_rotor.py
+      - uv_cache:/tmp/uv
+
 configs:
   telegraf:
     content: |
@@ -131,3 +147,4 @@ volumes: # Define named volumes for data persistence
   influxdb_data:
   grafana_data:
   kafka_data:
+  uv_cache:
