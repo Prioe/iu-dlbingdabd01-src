@@ -43,7 +43,7 @@ services:
       - kafka
     command: |
       bash -c '
-        export PATH="$PATH:/opt/kafka/bin"
+        export PATH="$$PATH:/opt/kafka/bin"
 
         echo "Waiting for Kafka to start..."
         kafka-topics.sh --bootstrap-server kafka:9093 --list >/dev/null 2>&1
@@ -112,7 +112,7 @@ services:
         mkdir -p $$APK_CACHE_DIR
         apk add --cache-dir $$APK_CACHE_DIR curl jq
         idx=\"$(curl -s --unix-socket /var/run/docker.sock http://localhost/containers/$(hostname)/json | jq -r '.Config.Labels[\"com.docker.compose.container-number\"]')\"
-        uv run /simulate_rotor.py --rotor-id rotor-$$idx --bootstrap-server kafka:9093
+        exec uv run /simulate_rotor.py --rotor-id rotor-$$idx --bootstrap-server kafka:9093
       "
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
