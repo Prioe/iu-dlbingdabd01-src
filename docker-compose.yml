@@ -39,8 +39,6 @@ services:
 
   kafka-init-topics:
     image: apache/kafka:3.9.0
-    volumes:
-      - ./data/message.json:/data/message.json
     depends_on:
       - kafka
     command: |
@@ -51,9 +49,6 @@ services:
         kafka-topics.sh --bootstrap-server kafka:9093 --list >/dev/null 2>&1
         echo "Creating Kafka topics..."
         kafka-topics.sh --bootstrap-server kafka:9093 --create --topic temperature --partitions 1 replication-factor 1 --if-not-exists
-
-        echo "Producing messages to Kafka topics..."
-        kafka-console-producer.sh --bootstrap-server kafka:9093 --topic temperature < /data/message.json
 
         echo "Kafka topics created and messages produced."
       '
@@ -101,7 +96,6 @@ services:
       - INFLUXDB_ORG=$ORG
       - INFLUXDB_BUCKET=kafka-data
       - INFLUXDB_TOKEN_GRAFANA=$INFLUXDB_TOKEN
-      - STUPID=1 # FIXME: refresh the thing .....
     depends_on:
       - influxdb
 
@@ -113,13 +107,19 @@ services:
       - kafka
     environment:
       - UV_CACHE_DIR=/tmp/uv/cache
+      - APK_CACHE_DIR=/tmp/apk/cache
     command: |
-      sh -c "
-        uv run /simulate_rotor.py --rotor-id rotor_$$HOSTNAME --bootstrap-server kafka:9093
+      sh -eu -c "
+        mkdir -p $$APK_CACHE_DIR
+        apk add --cache-dir $$APK_CACHE_DIR curl jq
+        idx=\"$(curl -s --unix-socket /var/run/docker.sock http://localhost/containers/$(hostname)/json | jq -r '.Config.Labels[\"com.docker.compose.container-number\"]')\"
+        uv run /simulate_rotor.py --rotor-id rotor-$$idx --bootstrap-server kafka:9093
       "
     volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./tools/simulate_rotor.py:/simulate_rotor.py
       - uv_cache:/tmp/uv
+      - apk_cache:/tmp/apk
 
 configs:
   telegraf:
@@ -157,3 +157,4 @@ volumes: # Define named volumes for data persistence
   grafana_data:
   kafka_data:
   uv_cache:
+  apk_cache:
