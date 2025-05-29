@@ -14,12 +14,17 @@ import signal
 from kafka import KafkaProducer
 from kafka.errors import KafkaConnectionError, NoBrokersAvailable
 
-stop_requested = False
 
+class GracefulShutdown:
+    stop_requested = False
 
-def _handle_shutdown(signum, frame):
-    global stop_requested
-    stop_requested = True
+    def __init__(self):
+        signal.signal(signal.SIGINT, self._handle_shutdown)
+        signal.signal(signal.SIGTERM, self._handle_shutdown)
+
+    def _handle_shutdown(self, _signum, _frame):
+        self.stop_requested = True
+        print("\nShutdown requested. Stopping gracefully...")
 
 
 class SensorSimulator:
@@ -51,18 +56,13 @@ class SensorSimulator:
         temp_rounded = round(new_temp, 2)
         self.last_temp = new_temp
 
-        timestamp_ms = int(time.time() * 1000)
         return {
             "sensor_id": self.rotor_id,
             "sensor_temperature_celsius": temp_rounded,
-            "event_timestamp": timestamp_ms,
         }
 
 
 def main():
-    signal.signal(signal.SIGINT, _handle_shutdown)
-    signal.signal(signal.SIGTERM, _handle_shutdown)
-
     parser = argparse.ArgumentParser(
         description="Simulate a single rotor and send temperature data to a Kafka topic.",
         formatter_class=argparse.ArgumentDefaultsHelpFormatter,
@@ -128,20 +128,15 @@ def main():
     print(
         f"Simulating '{args.rotor_id}' → topic '{args.topic}' every {args.interval}s (drift frac={args.drift_frac})"
     )
-    print("Ctrl+C to stop.")
 
-    msg_count = 0
+    graceful_shutdown = GracefulShutdown()
     try:
-        while not stop_requested:
+        while not graceful_shutdown.stop_requested:
             message = sim.generate()
             try:
                 producer.send(args.topic, value=message)
-                msg_count += 1
                 if args.verbose:
                     print(f"Sent: {message}")
-                elif msg_count % 10 == 0:
-                    sys.stdout.write(".")
-                    sys.stdout.flush()
             except KafkaConnectionError as e:
                 print(
                     f"\nWarning: Kafka connection issue: {e}", file=sys.stderr
@@ -151,9 +146,6 @@ def main():
                 print(f"\nError sending message: {e}", file=sys.stderr)
 
             time.sleep(args.interval)
-
-    except KeyboardInterrupt:
-        pass
     finally:
         print("\nFlushing and closing producer...")
         producer.flush(timeout=10)
