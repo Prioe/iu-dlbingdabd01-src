@@ -57,8 +57,8 @@ services:
     image: influxdb:2.7 # Using InfluxDB v2.x
     ports:
       - "8086:8086"
-    # volumes:
-    #   - influxdb_data:/var/lib/influxdb2 # Persist InfluxDB data
+    volumes:
+      - influxdb_data:/var/lib/influxdb2 # Persist InfluxDB data
     environment:
       - DOCKER_INFLUXDB_INIT_MODE=setup
       - DOCKER_INFLUXDB_INIT_USERNAME=admin # Choose your admin username
@@ -100,7 +100,6 @@ services:
       - influxdb
 
   simulate-rotor:
-    # image: ghcr.io/astral-sh/uv:alpine
     image: ghcr.io/astral-sh/uv:python3.12-alpine
     depends_on:
       - kafka-init-topics
