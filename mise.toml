@@ -1,2 +1,16 @@
 [tools]
 uv = "latest"
+
+[tasks.rotor-sim]
+description = "Simulate rotor readings"
+file = "tools/simulate_rotor.py"
+
+[tasks.start]
+description = "Start the stack"
+env = { "COMPOSE_BAKE" = "true" }
+run = "docker compose up -d --build --scale simulate-rotor=5"
+depends_post = ["rotor-logs"]
+
+[tasks.rotor-logs]
+description = "Show rotor simulation logs"
+run = "docker compose logs -f simulate-rotor"
