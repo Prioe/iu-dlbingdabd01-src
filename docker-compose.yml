@@ -48,7 +48,7 @@ services:
       DOCKER_INFLUXDB_INIT_USERNAME: admin
       DOCKER_INFLUXDB_INIT_PASSWORD: adminadmin
       DOCKER_INFLUXDB_INIT_ORG: $ORG
-      DOCKER_INFLUXDB_INIT_BUCKET: kafka-data
+      DOCKER_INFLUXDB_INIT_BUCKET: $INFLUXDB_KAFKA_BUCKET
       DOCKER_INFLUXDB_INIT_ADMIN_TOKEN: $INFLUXDB_TOKEN
 
   telegraf:
@@ -59,23 +59,21 @@ services:
     configs:
       - source: telegraf
         target: /etc/telegraf/telegraf.conf
-    environment:
-      INFLUXDB_TOKEN: $INFLUXDB_TOKEN
   grafana:
     image: grafana/grafana:latest
     ports:
       - "3000:3000"
     volumes:
       - grafana_data:/var/lib/grafana
-      - ./grafana/provisioning/datasources:/etc/grafana/provisioning/datasources:ro
-      - ./grafana/provisioning/dashboards:/etc/grafana/provisioning/dashboards:ro
       - ./grafana/dashboards_json:/var/opt/grafana/dashboards_json:ro
+    configs:
+      - source: grafana-datasource
+        target: /etc/grafana/provisioning/datasources/default_datasource.yml
+      - source: grafana-dashboards
+        target: /etc/grafana/provisioning/dashboards/default_dashboards_provider.yml
     environment:
       GF_SECURITY_ADMIN_USER: admin
       GF_SECURITY_ADMIN_PASSWORD: admin
-      INFLUXDB_ORG: $ORG
-      INFLUXDB_BUCKET: kafka-data
-      INFLUXDB_TOKEN_GRAFANA: $INFLUXDB_TOKEN
     depends_on:
       - influxdb
 
@@ -133,9 +131,40 @@ configs:
         urls = ["http://influxdb:8086"]
         token = "$INFLUXDB_TOKEN"
         organization = "$ORG"
-        bucket = "kafka-data"
+        bucket = "$INFLUXDB_KAFKA_BUCKET"
+  grafana-datasource:
+    content: |
+      apiVersion: 1
 
-volumes: # Define named volumes for data persistence
+      datasources:
+        - name: InfluxDB_Provisioned
+          type: influxdb
+          access: proxy
+          url: http://influxdb:8086
+          isDefault: true
+          jsonData:
+            version: Flux
+            httpMode: POST
+            organization: "$ORG"
+            defaultBucket: "$INFLUXDB_KAFKA_BUCKET"
+          secureJsonData:
+            token: "$INFLUXDB_TOKEN"
+          editable: false
+  grafana-dashboards:
+    content: |
+      apiVersion: 1
+
+      providers:
+        - name: "default-provisioned-dashboards"
+          orgId: 1
+          folder: ""
+          type: file
+          disableDeletion: true
+          editable: false
+          options:
+            path: /var/opt/grafana/dashboards_json
+
+volumes:
   influxdb_data:
   grafana_data:
   kafka_data:
