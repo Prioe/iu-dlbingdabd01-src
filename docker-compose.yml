@@ -138,6 +138,7 @@ configs:
 
       datasources:
         - name: InfluxDB_Provisioned
+          uid: influxdb-provisioned
           type: influxdb
           access: proxy
           url: http://influxdb:8086
