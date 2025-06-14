@@ -66,6 +66,7 @@ services:
     volumes:
       - grafana_data:/var/lib/grafana
       - ./grafana/dashboards_json:/var/opt/grafana/dashboards_json:ro
+      - ./grafana/provisioning/alerting:/etc/grafana/provisioning/alerting:ro
     configs:
       - source: grafana-datasource
         target: /etc/grafana/provisioning/datasources/default_datasource.yml

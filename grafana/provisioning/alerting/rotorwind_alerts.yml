@@ -1,0 +1,177 @@
+apiVersion: 1
+groups:
+  - orgId: 1
+    name: 1m
+    folder: Rotorwind
+    interval: 1m
+    rules:
+      - uid: rotorwind-temp-warning
+        title: Temperatur Warning
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 1800
+              to: 0
+            datasourceUid: influxdb-provisioned
+            model:
+              datasource:
+                type: influxdb
+                uid: influxdb-provisioned
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              query: |
+                from(bucket: v.defaultBucket)
+                  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+                  |> filter(fn: (r) => r._measurement == "kafka_consumer")
+                  |> aggregateWindow(every: 10s, fn: mean, createEmpty: false)
+                  |> keep(columns:["_time", "_value", "sensor_id"])
+              range: true
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params: []
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 80
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        dashboardUid: rotorwind-dashboard
+        panelId: 5
+        noDataState: NoData
+        execErrState: Error
+        for: 1m
+        annotations:
+          __dashboardUid__: rotorwind-dashboard
+          __panelId__: "5"
+        isPaused: false
+        notification_settings:
+          receiver: grafana-default-email
+      - uid: rotorwind-temp-critical
+        title: Temperatur Critical
+        condition: C
+        data:
+          - refId: A
+            relativeTimeRange:
+              from: 1800
+              to: 0
+            datasourceUid: influxdb-provisioned
+            model:
+              datasource:
+                type: influxdb
+                uid: influxdb-provisioned
+              instant: false
+              intervalMs: 1000
+              maxDataPoints: 43200
+              query: |
+                from(bucket: v.defaultBucket)
+                  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)
+                  |> filter(fn: (r) => r._measurement == "kafka_consumer")
+                  |> aggregateWindow(every: 10s, fn: mean, createEmpty: false)
+                  |> keep(columns:["_time", "_value", "sensor_id"])
+              range: true
+              refId: A
+          - refId: B
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params: []
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - B
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: A
+              intervalMs: 1000
+              maxDataPoints: 43200
+              reducer: last
+              refId: B
+              type: reduce
+          - refId: C
+            datasourceUid: __expr__
+            model:
+              conditions:
+                - evaluator:
+                    params:
+                      - 90
+                    type: gt
+                  operator:
+                    type: and
+                  query:
+                    params:
+                      - C
+                  reducer:
+                    params: []
+                    type: last
+                  type: query
+              datasource:
+                type: __expr__
+                uid: __expr__
+              expression: B
+              intervalMs: 1000
+              maxDataPoints: 43200
+              refId: C
+              type: threshold
+        dashboardUid: rotorwind-dashboard
+        panelId: 5
+        noDataState: NoData
+        execErrState: Error
+        for: 1m
+        annotations:
+          __dashboardUid__: rotorwind-dashboard
+          __panelId__: "5"
+        isPaused: false
+        notification_settings:
+          receiver: grafana-default-email
