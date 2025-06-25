@@ -104,6 +104,11 @@ def main():
     parser.add_argument(
         "-v", "--verbose", action="store_true", help="Print every message."
     )
+    parser.add_argument(
+        "--duration",
+        type=int,
+        help="Generate historical data for this many seconds before starting real-time simulation.",
+    )
     args = parser.parse_args()
 
     try:
@@ -131,12 +136,40 @@ def main():
 
     graceful_shutdown = GracefulShutdown()
     try:
+        # Generate historical data if duration is specified
+        if args.duration:
+            current_time = time.time()
+            start_time = current_time - args.duration
+            total_messages = int(args.duration / args.interval)
+            
+            print(f"Generating {total_messages} historical messages over {args.duration} seconds...")
+            
+            for i in range(total_messages):
+                if graceful_shutdown.stop_requested:
+                    break
+                    
+                timestamp = start_time + (i * args.interval)
+                timestamp_ms = int(timestamp * 1000)
+                message = sim.generate()
+                
+                try:
+                    producer.send(args.topic, value=message, timestamp_ms=timestamp_ms)
+                    if args.verbose:
+                        print(f"Historical: {message} (timestamp: {timestamp_ms})")
+                except KafkaConnectionError as e:
+                    print(f"\nWarning: Kafka connection issue during historical generation: {e}", file=sys.stderr)
+                except Exception as e:
+                    print(f"\nError sending historical message: {e}", file=sys.stderr)
+            
+            print(f"Historical data generation complete. Starting real-time simulation...")
+        
+        # Continue with real-time simulation
         while not graceful_shutdown.stop_requested:
             message = sim.generate()
             try:
                 producer.send(args.topic, value=message)
                 if args.verbose:
-                    print(f"Sent: {message}")
+                    print(f"Real-time: {message}")
             except KafkaConnectionError as e:
                 print(
                     f"\nWarning: Kafka connection issue: {e}", file=sys.stderr
