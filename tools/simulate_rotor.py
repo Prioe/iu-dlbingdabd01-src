@@ -36,19 +36,26 @@ class SensorSimulator:
         temp_min: float,
         temp_max: float,
         drift_std_frac: float = 0.01,
+        bias_strength: float = 0.4,
     ):
         self.rotor_id = rotor_id
         self.temp_min = temp_min
         self.temp_max = temp_max
-        # Start somewhere in the middle of the range
-        self.last_temp = random.uniform(temp_min, temp_max)
+        self.bias_strength = bias_strength
+        # Start at the exact center of the range
+        self.last_temp = (temp_min + temp_max) / 2
         # Standard deviation for drift as a fraction of the full range
         self.drift_std = (temp_max - temp_min) * drift_std_frac
 
     def generate(self):
         """Produce the next temperature reading."""
-        # Add a small Gaussian drift
-        drift = random.gauss(0, self.drift_std)
+        # Calculate bias towards center of temperature range
+        center = (self.temp_max + self.temp_min) / 2
+        distance_from_center = (self.last_temp - center) / ((self.temp_max - self.temp_min) / 2)
+        bias = -self.bias_strength * distance_from_center * self.drift_std
+        
+        # Add biased Gaussian drift
+        drift = random.gauss(bias, self.drift_std)
         new_temp = self.last_temp + drift
         # Clip to allowable range
         new_temp = max(self.temp_min, min(self.temp_max, new_temp))
@@ -95,6 +102,12 @@ def main():
         help="Drift σ as fraction of (max−min).",
     )
     parser.add_argument(
+        "--bias-strength",
+        type=float,
+        default=0.4,
+        help="Strength of bias towards center (0.0=no bias, 1.0=strong bias).",
+    )
+    parser.add_argument(
         "-i",
         "--interval",
         type=float,
@@ -128,10 +141,10 @@ def main():
         sys.exit(1)
 
     sim = SensorSimulator(
-        args.rotor_id, args.temp_min, args.temp_max, args.drift_frac
+        args.rotor_id, args.temp_min, args.temp_max, args.drift_frac, args.bias_strength
     )
     print(
-        f"Simulating '{args.rotor_id}' → topic '{args.topic}' every {args.interval}s (drift frac={args.drift_frac})"
+        f"Simulating '{args.rotor_id}' → topic '{args.topic}' every {args.interval}s (drift frac={args.drift_frac}, bias strength={args.bias_strength})"
     )
 
     graceful_shutdown = GracefulShutdown()
