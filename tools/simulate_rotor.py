@@ -46,14 +46,17 @@ class SensorSimulator:
         self.last_temp = (temp_min + temp_max) / 2
         # Standard deviation for drift as a fraction of the full range
         self.drift_std = (temp_max - temp_min) * drift_std_frac
+        random.seed(rotor_id)  # Seed random generator for reproducibility
 
     def generate(self):
         """Produce the next temperature reading."""
         # Calculate bias towards center of temperature range
         center = (self.temp_max + self.temp_min) / 2
-        distance_from_center = (self.last_temp - center) / ((self.temp_max - self.temp_min) / 2)
+        distance_from_center = (self.last_temp - center) / (
+            (self.temp_max - self.temp_min) / 2
+        )
         bias = -self.bias_strength * distance_from_center * self.drift_std
-        
+
         # Add biased Gaussian drift
         drift = random.gauss(bias, self.drift_std)
         new_temp = self.last_temp + drift
@@ -93,7 +96,7 @@ def main():
         "--temp-min", type=float, default=50.0, help="Min temperature (°C)."
     )
     parser.add_argument(
-        "--temp-max", type=float, default=95.0, help="Max temperature (°C)."
+        "--temp-max", type=float, default=100.0, help="Max temperature (°C)."
     )
     parser.add_argument(
         "--drift-frac",
@@ -104,7 +107,7 @@ def main():
     parser.add_argument(
         "--bias-strength",
         type=float,
-        default=0.4,
+        default=0.3,
         help="Strength of bias towards center (0.0=no bias, 1.0=strong bias).",
     )
     parser.add_argument(
@@ -141,7 +144,11 @@ def main():
         sys.exit(1)
 
     sim = SensorSimulator(
-        args.rotor_id, args.temp_min, args.temp_max, args.drift_frac, args.bias_strength
+        args.rotor_id,
+        args.temp_min,
+        args.temp_max,
+        args.drift_frac,
+        args.bias_strength,
     )
     print(
         f"Simulating '{args.rotor_id}' → topic '{args.topic}' every {args.interval}s (drift frac={args.drift_frac}, bias strength={args.bias_strength})"
@@ -154,28 +161,42 @@ def main():
             current_time = time.time()
             start_time = current_time - args.duration
             total_messages = int(args.duration / args.interval)
-            
-            print(f"Generating {total_messages} historical messages over {args.duration} seconds...")
-            
+
+            print(
+                f"Generating {total_messages} historical messages over {args.duration} seconds..."
+            )
+
             for i in range(total_messages):
                 if graceful_shutdown.stop_requested:
                     break
-                    
+
                 timestamp = start_time + (i * args.interval)
                 timestamp_ms = int(timestamp * 1000)
                 message = sim.generate()
-                
+
                 try:
-                    producer.send(args.topic, value=message, timestamp_ms=timestamp_ms)
+                    producer.send(
+                        args.topic, value=message, timestamp_ms=timestamp_ms
+                    )
                     if args.verbose:
-                        print(f"Historical: {message} (timestamp: {timestamp_ms})")
+                        print(
+                            f"Historical: {message} (timestamp: {timestamp_ms})"
+                        )
                 except KafkaConnectionError as e:
-                    print(f"\nWarning: Kafka connection issue during historical generation: {e}", file=sys.stderr)
+                    print(
+                        f"\nWarning: Kafka connection issue during historical generation: {e}",
+                        file=sys.stderr,
+                    )
                 except Exception as e:
-                    print(f"\nError sending historical message: {e}", file=sys.stderr)
-            
-            print(f"Historical data generation complete. Starting real-time simulation...")
-        
+                    print(
+                        f"\nError sending historical message: {e}",
+                        file=sys.stderr,
+                    )
+
+            print(
+                f"Historical data generation complete. Starting real-time simulation..."
+            )
+
         # Continue with real-time simulation
         while not graceful_shutdown.stop_requested:
             message = sim.generate()

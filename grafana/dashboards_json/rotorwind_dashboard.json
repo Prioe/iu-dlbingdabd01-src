@@ -24,7 +24,7 @@
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 0,
-  "id": 1,
+  "id": 2,
   "links": [],
   "panels": [
     {
@@ -58,8 +58,12 @@
                 "color": "green"
               },
               {
-                "color": "red",
+                "color": "#EAB839",
                 "value": 80
+              },
+              {
+                "color": "red",
+                "value": 90
               }
             ]
           },
@@ -69,17 +73,17 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 24,
+        "w": 12,
         "x": 0,
         "y": 1
       },
       "id": 2,
       "options": {
         "colorMode": "value",
-        "graphMode": "none",
-        "justifyMode": "center",
-        "orientation": "vertical",
-        "percentChangeColorMode": "standard",
+        "graphMode": "area",
+        "justifyMode": "auto",
+        "orientation": "auto",
+        "percentChangeColorMode": "inverted",
         "reduceOptions": {
           "calcs": [
             "lastNotNull"
@@ -98,7 +102,7 @@
             "type": "influxdb",
             "uid": "influxdb-provisioned"
           },
-          "query": "from(bucket: v.defaultBucket)\r\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n  |> filter(fn: (r) => \r\n    r._measurement == \"kafka_consumer\" and\r\n    r.sensor_id =~ /${sensor_id:regex}/\r\n  )\r\n  |> last()\r\n  |> map(fn: (r) => ({\r\n      _time: r._time,\r\n      _value: r._value,\r\n      _field: r.sensor_id\r\n    })\r\n  )",
+          "query": "from(bucket: v.defaultBucket)\r\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n  |> filter(fn: (r) => \r\n    r._measurement == \"kafka_consumer\" and\r\n    r.sensor_id =~ /${sensor_id:regex}/\r\n  )\r\n  |> aggregateWindow(every: v.windowPeriod, createEmpty: false, fn: last)\r\n  |> map(fn: (r) => ({\r\n      _time: r._time,\r\n      _value: r._value,\r\n      _field: r.sensor_id\r\n    })\r\n  )",
           "refId": "A"
         }
       ],
@@ -107,132 +111,40 @@
       "type": "stat"
     },
     {
-      "datasource": {
-        "type": "influxdb",
-        "uid": "influxdb-provisioned"
-      },
       "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
-          "mappings": [],
-          "noValue": "0",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green"
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          }
-        },
+        "defaults": {},
         "overrides": []
       },
       "gridPos": {
-        "h": 5,
-        "w": 4,
-        "x": 7,
-        "y": 6
-      },
-      "id": 3,
-      "options": {
-        "minVizHeight": 75,
-        "minVizWidth": 75,
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
-        },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "sizing": "auto"
-      },
-      "pluginVersion": "12.0.1",
-      "targets": [
-        {
-          "datasource": {
-            "type": "influxdb",
-            "uid": "influxdb-provisioned"
-          },
-          "query": "from(bucket:\"kafka-data\")\r\n  |> range(start:-5m)\r\n  |> filter(fn: (r) => r._measurement == \"kafka_consumer\")\r\n  |> filter(fn: (r) => r._value >= int(v: \"${warning_threshold}\"))\r\n  |> distinct(column: \"sensor_id\")\r\n  |> count()\r\n",
-          "refId": "A"
-        }
-      ],
-      "title": "Anzahl Warnungen",
-      "transparent": true,
-      "type": "gauge"
-    },
-    {
-      "datasource": {
-        "type": "influxdb",
-        "uid": "influxdb-provisioned"
-      },
-      "fieldConfig": {
-        "defaults": {
-          "color": {
-            "mode": "thresholds"
-          },
-          "mappings": [],
-          "noValue": "0",
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              {
-                "color": "green"
-              },
-              {
-                "color": "red",
-                "value": 80
-              }
-            ]
-          }
-        },
-        "overrides": []
-      },
-      "gridPos": {
-        "h": 5,
-        "w": 4,
+        "h": 6,
+        "w": 12,
         "x": 12,
-        "y": 6
+        "y": 1
       },
-      "id": 4,
+      "id": 9,
       "options": {
-        "minVizHeight": 75,
-        "minVizWidth": 75,
-        "orientation": "auto",
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
-          ],
-          "fields": "",
-          "values": false
+        "alertInstanceLabelFilter": "{sensor_id=~\"${sensor_id:regex}\"}",
+        "alertName": "",
+        "dashboardAlerts": false,
+        "groupBy": [],
+        "groupMode": "default",
+        "maxItems": 20,
+        "showInactiveAlerts": false,
+        "sortOrder": 1,
+        "stateFilter": {
+          "error": true,
+          "firing": true,
+          "noData": false,
+          "normal": true,
+          "pending": true,
+          "recovering": true
         },
-        "showThresholdLabels": false,
-        "showThresholdMarkers": true,
-        "sizing": "auto"
+        "viewMode": "list"
       },
       "pluginVersion": "12.0.1",
-      "targets": [
-        {
-          "datasource": {
-            "type": "influxdb",
-            "uid": "influxdb-provisioned"
-          },
-          "query": "from(bucket:\"kafka-data\")\r\n  |> range(start:-5m)\r\n  |> filter(fn: (r) => r._measurement == \"kafka_consumer\")\r\n  |> filter(fn: (r) => r._value >= int(v: \"${critical_threshold}\"))\r\n  |> distinct(column: \"sensor_id\")\r\n  |> count()\r\n",
-          "refId": "A"
-        }
-      ],
-      "title": "Anzahl Kritisch",
+      "title": "Alerts",
       "transparent": true,
-      "type": "gauge"
+      "type": "alertlist"
     },
     {
       "collapsed": false,
@@ -240,7 +152,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 11
+        "y": 7
       },
       "id": 8,
       "panels": [],
@@ -317,9 +229,9 @@
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
+        "w": 24,
         "x": 0,
-        "y": 12
+        "y": 8
       },
       "id": 5,
       "options": {
@@ -342,11 +254,12 @@
             "type": "influxdb",
             "uid": "influxdb-provisioned"
           },
-          "query": "from(bucket: v.defaultBucket)\r\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n  |> filter(fn: (r) => \r\n    r._measurement == \"kafka_consumer\" and\r\n    r.sensor_id =~ /${sensor_id:regex}/\r\n  )\r\n  |> aggregateWindow(every: 10s, fn: mean)\r\n  |> map(fn: (r) => ({\r\n      _time:  r._time,\r\n      _value: r._value,\r\n      _field: r.sensor_id\r\n    })\r\n  )",
+          "query": "from(bucket: v.defaultBucket)\r\n  |> range(start: v.timeRangeStart, stop: v.timeRangeStop)\r\n  |> filter(fn: (r) => \r\n    r._measurement == \"kafka_consumer\" and\r\n    r.sensor_id =~ /${sensor_id:regex}/\r\n  )\r\n  |> aggregateWindow(every: v.windowPeriod, fn: mean)\r\n  |> map(fn: (r) => ({\r\n      _time:  r._time,\r\n      _value: r._value,\r\n      _field: r.sensor_id\r\n    })\r\n  )",
           "refId": "A"
         }
       ],
       "title": "Temperatur",
+      "transparent": true,
       "type": "timeseries"
     },
     {
@@ -355,7 +268,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 20
+        "y": 16
       },
       "id": 7,
       "panels": [],
@@ -370,112 +283,255 @@
       "fieldConfig": {
         "defaults": {
           "color": {
-            "mode": "palette-classic"
+            "mode": "thresholds"
           },
           "custom": {
-            "axisBorderShow": false,
-            "axisCenteredZero": false,
-            "axisColorMode": "text",
-            "axisLabel": "",
-            "axisPlacement": "auto",
-            "barAlignment": 0,
-            "barWidthFactor": 0.6,
-            "drawStyle": "line",
-            "fillOpacity": 0,
-            "gradientMode": "none",
-            "hideFrom": {
-              "legend": false,
-              "tooltip": false,
-              "viz": false
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": false
             },
-            "insertNulls": false,
-            "lineInterpolation": "linear",
-            "lineWidth": 1,
-            "pointSize": 5,
-            "scaleDistribution": {
-              "type": "linear"
-            },
-            "showPoints": "auto",
-            "spanNulls": false,
-            "stacking": {
-              "group": "A",
-              "mode": "none"
-            },
-            "thresholdsStyle": {
-              "mode": "off"
-            }
+            "filterable": false,
+            "inspect": false
           },
+          "fieldMinMax": true,
           "mappings": [],
           "thresholds": {
-            "mode": "absolute",
+            "mode": "percentage",
             "steps": [
               {
                 "color": "green"
+              },
+              {
+                "color": "yellow",
+                "value": 50
               },
               {
                 "color": "red",
                 "value": 80
               }
             ]
-          }
+          },
+          "unit": "celsius"
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byType",
+              "options": "number"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "lcd",
+                  "type": "gauge",
+                  "valueDisplayMode": "text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sensor ID"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 89
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
-        "w": 12,
+        "w": 24,
         "x": 0,
-        "y": 21
+        "y": 17
       },
-      "id": 6,
+      "id": 10,
       "options": {
-        "legend": {
-          "calcs": [],
-          "displayMode": "list",
-          "placement": "bottom",
-          "showLegend": true
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "enablePagination": false,
+          "fields": "",
+          "reducer": [
+            "median"
+          ],
+          "show": true
         },
-        "tooltip": {
-          "hideZeros": false,
-          "mode": "single",
-          "sort": "none"
-        }
+        "showHeader": true,
+        "sortBy": []
       },
       "pluginVersion": "12.0.1",
       "targets": [
         {
-          "datasource": {
-            "type": "influxdb",
-            "uid": "influxdb-provisioned"
-          },
-          "query": "from(bucket:\"kafka-data\")\r\n  |> range(start:-24h)\r\n  |> filter(fn: (r) => r._measurement == \"kafka_consumer\" and r.sensor_id == \"${sensor_id}\")\r\n  |> aggregateWindow(every: 1h, fn: min, createEmpty: false)\r\n  |> yield(name: \"min\")\r\n",
+          "query": "minData = from(bucket: \"kafka-data\")\r\n  |> range(start: -1w)\r\n  |> filter(fn: (r) => r[\"_measurement\"] == \"kafka_consumer\")\r\n  |> filter(fn: (r) => r[\"sensor_id\"] =~ /${sensor_id:regex}/)\r\n  |> group(columns: [\"sensor_id\"])\r\n  |> min()\r\n  |> map(fn: (r) => ({_field: r.sensor_id, min: r._value}))\r\n\r\nmeanData = from(bucket: \"kafka-data\")\r\n  |> range(start: -1w)\r\n  |> filter(fn: (r) => r[\"_measurement\"] == \"kafka_consumer\")\r\n  |> filter(fn: (r) => r[\"sensor_id\"] =~ /${sensor_id:regex}/)\r\n  |> group(columns: [\"sensor_id\"])\r\n  |> mean()\r\n  |> map(fn: (r) => ({_field: r.sensor_id, mean: r._value}))\r\n\r\nmaxData = from(bucket: \"kafka-data\")\r\n  |> range(start: -1w)\r\n  |> filter(fn: (r) => r[\"_measurement\"] == \"kafka_consumer\")\r\n  |> filter(fn: (r) => r[\"sensor_id\"] =~ /${sensor_id:regex}/)\r\n  |> group(columns: [\"sensor_id\"])\r\n  |> max()\r\n  |> map(fn: (r) => ({_field: r.sensor_id, max: r._value}))\r\n\r\nstddevData = from(bucket: \"kafka-data\")\r\n  |> range(start: -1w)\r\n  |> filter(fn: (r) => r[\"_measurement\"] == \"kafka_consumer\")\r\n  |> filter(fn: (r) => r[\"sensor_id\"] =~ /${sensor_id:regex}/)\r\n  |> group(columns: [\"sensor_id\"])\r\n  |> stddev()\r\n  |> map(fn: (r) => ({_field: r.sensor_id, stddev: r._value}))\r\n\r\njoin1 = join(\r\n  tables: {min: minData, mean: meanData},\r\n  on: [\"_field\"]\r\n)\r\n\r\njoin2 = join(\r\n  tables: {j1: join1, max: maxData},\r\n  on: [\"_field\"]\r\n)\r\n\r\njoin(\r\n  tables: {j2: join2, stddev: stddevData},\r\n  on: [\"_field\"]\r\n)\r\n|> map(fn: (r) => ({\r\n    _field: r._field,\r\n    min: r.min,\r\n    mean: r.mean,\r\n    max: r.max,\r\n    stddev: r.stddev\r\n  }))\r\n",
           "refId": "A"
-        },
-        {
-          "datasource": {
-            "type": "influxdb",
-            "uid": "influxdb-provisioned"
-          },
-          "hide": false,
-          "query": "from(bucket:\"kafka-data\")\r\n  |> range(start:-24h)\r\n  |> filter(fn: (r) => r._measurement == \"kafka_consumer\" and r.sensor_id == \"${sensor_id}\")\r\n  |> aggregateWindow(every: 1h, fn: mean, createEmpty: false)\r\n  |> yield(name: \"mean\")\r\n",
-          "refId": "B"
-        },
-        {
-          "datasource": {
-            "type": "influxdb",
-            "uid": "influxdb-provisioned"
-          },
-          "hide": false,
-          "query": "from(bucket:\"kafka-data\")\r\n  |> range(start:-24h)\r\n  |> filter(fn: (r) => r._measurement == \"kafka_consumer\" and r.sensor_id == \"${sensor_id}\")\r\n  |> aggregateWindow(every: 1h, fn: max, createEmpty: false)\r\n  |> yield(name: \"max\")\r\n",
-          "refId": "C"
         }
       ],
-      "title": "Min/Ø/Max (24 h)",
-      "type": "timeseries"
+      "title": "Stats (Last Week)",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "_field": false
+            },
+            "includeByName": {},
+            "indexByName": {
+              "_field": 0,
+              "max": 3,
+              "mean": 2,
+              "min": 1,
+              "stddev": 4
+            },
+            "renameByName": {
+              "_field": "Sensor ID",
+              "max": "Max",
+              "mean": "Mean",
+              "min": "Min",
+              "stddev": "Std Dev"
+            }
+          }
+        }
+      ],
+      "transparent": true,
+      "type": "table"
+    },
+    {
+      "datasource": {
+        "type": "influxdb",
+        "uid": "influxdb-provisioned"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds"
+          },
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": false
+            },
+            "filterable": false,
+            "inspect": false
+          },
+          "fieldMinMax": true,
+          "mappings": [],
+          "thresholds": {
+            "mode": "percentage",
+            "steps": [
+              {
+                "color": "green"
+              },
+              {
+                "color": "yellow",
+                "value": 50
+              },
+              {
+                "color": "red",
+                "value": 80
+              }
+            ]
+          },
+          "unit": "celsius"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byType",
+              "options": "number"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "mode": "lcd",
+                  "type": "gauge",
+                  "valueDisplayMode": "text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Sensor ID"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 94
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 24,
+        "x": 0,
+        "y": 25
+      },
+      "id": 11,
+      "options": {
+        "cellHeight": "sm",
+        "footer": {
+          "countRows": false,
+          "enablePagination": false,
+          "fields": "",
+          "reducer": [
+            "median"
+          ],
+          "show": true
+        },
+        "showHeader": true,
+        "sortBy": []
+      },
+      "pluginVersion": "12.0.1",
+      "targets": [
+        {
+          "query": "minData = from(bucket: \"kafka-data\")\r\n  |> range(start: -1d)\r\n  |> filter(fn: (r) => r[\"_measurement\"] == \"kafka_consumer\")\r\n  |> filter(fn: (r) => r[\"sensor_id\"] =~ /${sensor_id:regex}/)\r\n  |> group(columns: [\"sensor_id\"])\r\n  |> min()\r\n  |> map(fn: (r) => ({_field: r.sensor_id, min: r._value}))\r\n\r\nmeanData = from(bucket: \"kafka-data\")\r\n  |> range(start: -1d)\r\n  |> filter(fn: (r) => r[\"_measurement\"] == \"kafka_consumer\")\r\n  |> filter(fn: (r) => r[\"sensor_id\"] =~ /${sensor_id:regex}/)\r\n  |> group(columns: [\"sensor_id\"])\r\n  |> mean()\r\n  |> map(fn: (r) => ({_field: r.sensor_id, mean: r._value}))\r\n\r\nmaxData = from(bucket: \"kafka-data\")\r\n  |> range(start: -1d)\r\n  |> filter(fn: (r) => r[\"_measurement\"] == \"kafka_consumer\")\r\n  |> filter(fn: (r) => r[\"sensor_id\"] =~ /${sensor_id:regex}/)\r\n  |> group(columns: [\"sensor_id\"])\r\n  |> max()\r\n  |> map(fn: (r) => ({_field: r.sensor_id, max: r._value}))\r\n\r\nstddevData = from(bucket: \"kafka-data\")\r\n  |> range(start: -1d)\r\n  |> filter(fn: (r) => r[\"_measurement\"] == \"kafka_consumer\")\r\n  |> filter(fn: (r) => r[\"sensor_id\"] =~ /${sensor_id:regex}/)\r\n  |> group(columns: [\"sensor_id\"])\r\n  |> stddev()\r\n  |> map(fn: (r) => ({_field: r.sensor_id, stddev: r._value}))\r\n\r\njoin1 = join(\r\n  tables: {min: minData, mean: meanData},\r\n  on: [\"_field\"]\r\n)\r\n\r\njoin2 = join(\r\n  tables: {j1: join1, max: maxData},\r\n  on: [\"_field\"]\r\n)\r\n\r\njoin(\r\n  tables: {j2: join2, stddev: stddevData},\r\n  on: [\"_field\"]\r\n)\r\n|> map(fn: (r) => ({\r\n    _field: r._field,\r\n    min: r.min,\r\n    mean: r.mean,\r\n    max: r.max,\r\n    stddev: r.stddev\r\n  }))\r\n",
+          "refId": "A"
+        }
+      ],
+      "title": "Stats (Last Day)",
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "_field": false
+            },
+            "includeByName": {},
+            "indexByName": {
+              "_field": 0,
+              "max": 3,
+              "mean": 2,
+              "min": 1,
+              "stddev": 4
+            },
+            "renameByName": {
+              "_field": "Sensor ID",
+              "max": "Max",
+              "mean": "Mean",
+              "min": "Min",
+              "stddev": "Std Dev"
+            }
+          }
+        }
+      ],
+      "transparent": true,
+      "type": "table"
     }
   ],
   "preload": false,
-  "refresh": "5s",
+  "refresh": "auto",
   "schemaVersion": 41,
   "tags": [],
   "templating": {
@@ -526,7 +582,7 @@
     ]
   },
   "time": {
-    "from": "now-30m",
+    "from": "now-15m",
     "to": "now"
   },
   "timepicker": {},
