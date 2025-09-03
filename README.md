@@ -2,6 +2,8 @@
 
 Source files for the DLBINGDABD01 assignment prototype.
 
+![Full grafana dashboard](assets/grafana-dashboard-full.png)
+
 ## Services
 
 | Service         | Service-Name      | Docker-Image                        |
